@@ -62,11 +62,10 @@
     </select>
 
     <!-- 插入数据 -->
-    <insert id="insertSeries" parameterType="map">
+    <insert id="insertSeries" parameterType="map" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
         INSERT INTO series (
-            id, seriesName, diameter
+            seriesName, diameter
         ) VALUES (
-                     #{id},
                      #{seriesName},
                      #{diameter}
                  )

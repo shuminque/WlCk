@@ -3690,7 +3690,7 @@
         }
 
         function initModelBarChartTwo(data, lineData) {
-            var modelMap = {};
+            var modelMap = Object.create(null);
             var totalProductionMap = {};
             lineData.forEach(item => {
                 var lineName = item.lineName;
@@ -3700,17 +3700,16 @@
                 totalProductionMap[lineName] += item.production || 0;
             });
             lineData.forEach(item => {
-                var modelKey = item.model || "无规格"; // Use "无规格分类" for empty models
+                var modelKey = String(item.model || '').trim().replace(/\s*([内外])\s*轮$/, '$1轮') || '无规格';
                 var lineName = item.lineName;
                 if (!modelMap[modelKey]) {
                     modelMap[modelKey] = {
                         amount: 0,
-                        production: 0,
-                        categories: [] // 添加一个数组来存储相关类别和金额
+                        production: 0
                     };
                 }
                 var correspondingData = data.find(d => d.category === item.lineName);
-                if (correspondingData) {
+                if (correspondingData && item.craft !== "棒材工艺") {
                     // 计算分配的 amount
                     var currentProduction = totalProductionMap[lineName];
                     var currentAmount = correspondingData.amount || 0;
@@ -3724,122 +3723,31 @@
                         allocatedAmount = currentAmount;
                     }
                     modelMap[modelKey].amount += allocatedAmount;
-                    modelMap[modelKey].categories.push({
-                        category: lineName,
-                        craft: item.craft,
-                        amount: allocatedAmount, // 使用分配后的金额
-                        production: item.production || 0 // 在这里添加具体线路的 production
-                    });
+                    modelMap[modelKey].production += item.production || 0;
                 }
-                modelMap[modelKey].production += item.production || 0;
             });
-            var categoriesFromData = data
-                .map(item => item.category)
-                .filter(category => category.includes("线") || category.endsWith("机"));
-            var allCategories = [...new Set([...categoriesFromData])];
-            var amountsALL = allCategories.map(category => {
-                var categoryData = data.find(item => item.category === category);
-                return categoryData ? categoryData.amount : 0;
-            });
-            var models = Object.keys(modelMap);
-            console.log(models);
-            var amounts = models.map(model => {
-                var categories = modelMap[model].categories; // 获取该型号的所有类别
-                var filteredCategories = categories.filter(categoryData => categoryData.craft !== "棒材工艺"); // 筛选出 craft 不为 "管材工艺" 的类别
-                return filteredCategories.reduce((sum, categoryData) => sum + (categoryData.amount || 0), 0);
-            });
-            console.log(amounts);
-            var productions = models.map(model => {
-                var categories = modelMap[model].categories; // 获取该型号的所有类别
-                var filteredCategories = categories.filter(categoryData => categoryData.craft !== "棒材工艺"); // 筛选出 craft 不为 "管材工艺" 的类别
-                return filteredCategories.reduce((sum, categoryData) => sum + (categoryData.production || 0), 0);
-            });
-            console.log(productions);
-            var totalProduction = productions.reduce((acc, curr) => acc + curr, 0);
-            var totalPrice = amounts.reduce((acc, curr) => acc + curr, 0);
-// 计算参考线值
-//             var referenceLineValue = totalProduction > 0 ? (totalPrice / totalProduction).toFixed(3) : 0;
-            console.log(totalPrice);
-            console.log(totalProduction);
-            console.log(referenceLineValue);
-// 确保数值有效
-            totalUnitCost = Number(totalUnitCost) || 0;
-            totalPrice = Number(totalPrice) || 0;
-            OtherAllPrice = Number(OtherAllPrice) || 0;
-// 格式化总金额
-            var formattedTotalALL = (totalPrice ).toLocaleString();
-
-            var unitPrices = models.map((model) => {
-                var modelData = modelMap[model];
-                var categories = modelData.categories; // 获取该型号的所有类别
-                var filteredCategories = categories.filter(categoryData => categoryData.craft !== "棒材工艺"); // 筛选出 craft 为 "管材工艺" 的类别
-
-                var totalProduction = 0; // 总产量
-                var amountA = 0; // category 带有 A 的总金额
-                var amountB = 0; // category 带有 B 的总金额
-                var productionA = 0; // category 带有 A 的总产量
-                var productionB = 0; // category 带有 B 的总产量
-
-                // 对 filteredCategories 进行分类和累加
-                filteredCategories.forEach((categoryData) => {
-                    totalProduction += categoryData.production || 0; // 累加总生产量
-                    if (categoryData.category.includes("A")) {
-                        amountA += categoryData.amount || 0;
-                        productionA += categoryData.production || 0;
-                    } else if (categoryData.category.includes("B")) {
-                        amountB += categoryData.amount || 0;
-                        productionB += categoryData.production || 0;
-                    } else if (categoryData.category.includes("机")) {
-                        amountA += categoryData.amount || 0;
-                        productionA += categoryData.production || 0;
-                    }
+            var commonUnitCost = Number.isFinite(totalUnitCost) ? totalUnitCost : 0;
+            var filteredData = Object.entries(modelMap)
+                .filter(([, item]) => item.amount !== 0 || item.production !== 0)
+                .map(([model, { amount, production }]) => {
+                    var unitPrice = production > 0
+                        ? Number((amount / production + commonUnitCost).toFixed(3))
+                        : 0;
+                    return { model, amount, production, unitPrice };
                 });
 
-                // 计算单价
-                var costA = productionA > 0 ? amountA / productionA : 0; // 带 A 的单个成本
-                var costB = productionB > 0 ? amountB / productionB : 0; // 带 B 的单个成本
-
-                var finalCost = costA + costB; // A 和 B 的单个成本求和
-
-                // 如果有其他单位成本 (totalUnitCost)，可以将其加到最终单价上
-                finalCost = finalCost > 0 ? (finalCost + totalUnitCost) : finalCost;
-
-                // 返回保留三位小数的最终单价
-                return parseFloat(finalCost.toFixed(3));
-            });
-            // 过滤掉金额和产量均为 0 的条目
-            var filteredData = models.map((model, index) => {
-                var categories = modelMap[model].categories;
-                var filteredCategories = categories.filter(categoryData => categoryData.craft !== "棒材工艺");
-
-                var amount = filteredCategories.reduce((sum, categoryData) => sum + (categoryData.amount || 0), 0);
-                var production = filteredCategories.reduce((sum, categoryData) => sum + (categoryData.production || 0), 0);
-                var unitPrice = unitPrices[index];
-
-                return {
-                    model,
-                    amount,
-                    production,
-                    unitPrice,
-                    valid: amount !== 0 || production !== 0 // 标记有效条目
-                };
-            }).filter(item => item.valid); // 只保留有效条目
-
-// 提取过滤后的数据
             var filteredModels = filteredData.map(item => item.model);
             var filteredAmounts = filteredData.map(item => item.amount);
             var filteredProductions = filteredData.map(item => item.production);
             var filteredUnitPrices = filteredData.map(item => item.unitPrice);
+            var formattedTotalALL = filteredAmounts.reduce((sum, amount) => sum + amount, 0).toLocaleString();
 
             // 计算参考线值
-            var totalUnitPrices = unitPrices.reduce((acc, price) => acc + (price > 0 ? price : 0), 0); // 单价的总和（排除无效单价）
-            var validUnitPricesCount = unitPrices.filter(price => price > 0).length; // 有效单价的数量
-            var referenceLineValue = validUnitPricesCount > 0
-                ? (totalUnitPrices / validUnitPricesCount).toFixed(3)
+            var validUnitPrices = filteredUnitPrices.filter(price => price > 0);
+            var totalUnitPrices = validUnitPrices.reduce((sum, price) => sum + price, 0);
+            var referenceLineValue = validUnitPrices.length > 0
+                ? Number((totalUnitPrices / validUnitPrices.length).toFixed(3))
                 : 0;
-
-            console.log("参考线值:", referenceLineValue);
-            referenceLineValue = Number(referenceLineValue) || 0; // 确保是数字
 
             var colors = ['#5470C6', '#91CC75', '#EE6666', '#E87C25', '#FFD85C', '#73C0DE', '#3BA272', '#FC8452', '#9A60B4', '#EA7CCC'];
 

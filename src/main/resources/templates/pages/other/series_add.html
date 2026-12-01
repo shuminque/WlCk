@@ -26,8 +26,7 @@
                 <div class="layui-form-item">
                   <label class="layui-form-label">编号:</label>
                   <div class="layui-input-block">
-                    <input type="text" placeholder="请填写编号" class="layui-input" name="id"
-                           lay-verify="required"/>
+                    <input type="text" placeholder="保存后自动生成" class="layui-input" readonly/>
                   </div>
                 </div>
                 <div class="layui-form-item">
@@ -180,20 +179,21 @@
                 layer.msg(res.statusInfo ? res.statusInfo.message : '添加失败');
               } else {
                 layer.msg("添加成功！", {icon: 6, time: 1000});
+                form.val("form1", {
+                  'seriesName': "",
+                  'diameter': ""
+                });
                 table.reload('currentTableId');
                 layer.closeAll('page'); // 关闭弹窗
               }
             },
             error: function (jqXHR, textStatus) {
               layer.close(this.layerIndex);
-              layer.msg("添加失败，请检查后重新添加！: " + textStatus);
-            },
-            complete: function () {
-              form.val("form1", {
-                'id': "",
-                'seriesName': "",
-                'diameter': ""
-              });
+              var res = jqXHR.responseJSON;
+              var message = res && ((res.statusInfo && res.statusInfo.message) || res.message || res.data);
+              layer.msg(message || (textStatus === 'parsererror'
+                      ? '服务器返回内容异常，请刷新页面并确认登录状态后重试'
+                      : '添加失败，请稍后重试'));
             }
           });
           return false;
