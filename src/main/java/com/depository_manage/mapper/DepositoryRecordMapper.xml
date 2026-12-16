@@ -2049,6 +2049,8 @@ UNION ALL
         )
         SELECT *
         FROM latest_per_atid
+        WHERE current_price != previous_price
+        AND (price_change_percent IS NULL OR price_change_percent != 0)
         ORDER BY current_review_time DESC;
     </select>
 
